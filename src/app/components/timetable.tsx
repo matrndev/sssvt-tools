@@ -11,6 +11,7 @@ import {
   WEEKDAYS,
   getGroupColor,
   getLunchDescription,
+  getSubjectLabel,
   getTeacherConflictDescription,
   type TimetableLesson,
   type TimetableView,
@@ -75,6 +76,13 @@ function CurrentTimeIndicator() {
       />
     </div>
   );
+}
+
+function getLessonTitle(lesson: TimetableLesson) {
+  if (lesson.isCancelled) return lesson.substitutionNote || "Cancelled lesson";
+  if (lesson.isSubstitution) return lesson.substitutionNote || "Changed lesson";
+  if (lesson.isVoluntary) return `${lesson.subjectName || lesson.subject} (voluntary)`;
+  return lesson.subjectName || undefined;
 }
 
 export default function Timetable({
@@ -184,7 +192,7 @@ export default function Timetable({
                       >
                         {cell.map((lesson) => (
                           <div key={lesson.id}
-                            title={lesson.isSubstitution ? lesson.substitutionNote || "Cancelled lesson" : lesson.subjectName || undefined}
+                            title={getLessonTitle(lesson)}
                             onPointerEnter={(event) => {
                               if (event.pointerType !== "touch") {
                                 setHoveredSubject(highlightSubjects && lesson.subject.trim() && lesson.subject !== "oběd" ? lesson.subject : null);
@@ -192,8 +200,9 @@ export default function Timetable({
                             }}
                             onPointerLeave={() => setHoveredSubject(null)}
                             onPointerCancel={() => setHoveredSubject(null)}
-                            className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${shouldHighlightConflicts && lesson.teacherConflicts.length ? "bg-red-900 text-white" : lesson.isSubstitution ? "bg-yellow-500/30" : lesson.subject === "oběd" || lesson.subject === "" ? "bg-slate-900" : "bg-slate-800"}`}>
-                            {lesson.isSubstitution && <span className="sr-only">Substitution{lesson.substitutionNote ? `: ${lesson.substitutionNote} ` : ""}. </span>}
+                            className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${shouldHighlightConflicts && lesson.teacherConflicts.length ? "bg-red-900 text-white" : lesson.isSubstitution ? "bg-yellow-500/30" : lesson.isVoluntary ? "bg-cyan-800/50" : lesson.subject === "oběd" || lesson.subject === "" ? "bg-slate-900" : "bg-slate-800"}`}>
+                            {lesson.isSubstitution && <span className="sr-only">{lesson.isCancelled ? "Cancelled lesson" : "Substitution"}{lesson.substitutionNote ? `: ${lesson.substitutionNote} ` : ""}. </span>}
+                            {lesson.isVoluntary && <span className="sr-only">Voluntary lesson. </span>}
                             {shouldHighlightConflicts && lesson.teacherConflicts.length > 0 && <>
                               <button type="button" popoverTarget={`conflict-${lesson.id}`}
                                 title={getTeacherConflictDescription(lesson.teacherConflicts)}
@@ -236,7 +245,7 @@ export default function Timetable({
                                   <span title={getLunchDescription(lesson.otherLunchClasses)} aria-label={getLunchDescription(lesson.otherLunchClasses)} className="text-[11px] leading-3 sm:text-xs text-slate-300">+{lesson.otherLunchClasses.length}</span>
                                 </>
                               ) : (
-                                <span className="font-semibold text-base sm:text-lg">{lesson.subject || (lesson.isSubstitution ? "—" : "")}</span>
+                                <span className="font-semibold text-base sm:text-lg">{getSubjectLabel(lesson)}</span>
                               )}
                             </p>
                             {lesson.teacher && (

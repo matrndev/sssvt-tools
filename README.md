@@ -20,13 +20,14 @@ companion project: [matrndev/sssvt-scraper](https://github.com/matrndev/sssvt-sc
 - shows which other classes have lunch at the same period
 - a vertical bar showing the current time in the timetable
 - highlighted sub lessons
+- voluntary lessons, with their own background color
 - mobile compatibility
 
 
 ## deployment
 the app needs a postgresql database filled by [sssvt-scraper](https://github.com/matrndev/sssvt-scraper)
 
-1. first, set up the scraper and let it populate the database
+1. first, set up the scraper and let it populate the database (use its latest version, the app needs the `timetable.voluntary` column it adds)
 2. clone this repo and install dependencies (requires node 20.9+ and pnpm):
    ```bash
    pnpm install

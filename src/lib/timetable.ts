@@ -42,14 +42,21 @@ export type TimetableLesson = {
   otherLunchClasses: LunchClass[];
   isSubstitution: boolean;
   substitutionNote: string | null;
+  isCancelled: boolean;
+  isVoluntary: boolean;
   teacherConflicts: TeacherConflict[];
 };
+
+// Changed lessons can have a teacher and room but no subject.
+export function getSubjectLabel(lesson: Pick<TimetableLesson, "subject" | "isCancelled">): string {
+  return lesson.isCancelled ? "—" : lesson.subject.trim() || "?";
+}
 
 export type TeacherConflict = Pick<TimetableLesson, "classCode" | "group" | "subject" | "room">;
 
 export function getTeacherConflictDescription(conflicts: TeacherConflict[]): string {
   return `Teacher conflict with ${conflicts.map((lesson) =>
-    `${lesson.classCode} (${lesson.group === null ? "whole class" : `group ${lesson.group}`}), ${lesson.subject}, ${lesson.room?.trim() ? `room ${lesson.room}` : "room unknown"}`
+    `${lesson.classCode} (${lesson.group === null ? "whole class" : `group ${lesson.group}`}), ${lesson.subject.trim() || "?"}, ${lesson.room?.trim() ? `room ${lesson.room}` : "room unknown"}`
   ).join("; ")}.`;
 }
 

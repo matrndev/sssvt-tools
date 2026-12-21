@@ -13,7 +13,8 @@ const columns: Record<FilterKey, string> = {
   subject: "t.subject",
   teacher: "COALESCE(NULLIF(t.teacher, ''), 'none')",
   room: "COALESCE(NULLIF(t.room, ''), 'none')",
-  group: "COALESCE(t.group_num::text, 'whole')",
+  // Voluntary groups are open to the whole class and change from week to week.
+  group: "CASE WHEN t.voluntary THEN 'whole' ELSE COALESCE(t.group_num::text, 'whole') END",
   weekday: "t.weekday::text",
   period: "t.period::text",
 };
@@ -24,7 +25,7 @@ export async function getOnboardingClasses(): Promise<OnboardingClass[]> {
   const { rows } = await getPool().query<OnboardingClass>(`
     SELECT c.code AS "classCode",
       COALESCE(array_agg(DISTINCT t.group_num ORDER BY t.group_num)
-        FILTER (WHERE t.group_num IS NOT NULL), ARRAY[]::integer[]) AS groups
+        FILTER (WHERE t.group_num IS NOT NULL AND NOT t.voluntary), ARRAY[]::integer[]) AS groups
     FROM (SELECT code FROM public.classes UNION SELECT class FROM public.timetable) c
     LEFT JOIN public.timetable t ON t.class = c.code
     GROUP BY c.code
@@ -63,6 +64,7 @@ export async function getTimetable(filters: TimetableFilters, mode: TimetableFil
         t.subject, s.name AS "subjectName", t.teacher, teacher.name AS "teacherName",
         t.room, COALESCE(room.is_computer_room, false) AS "isComputerRoom", t.group_num AS "group",
         t.is_substitution AS "isSubstitution", t.substitution_note AS "substitutionNote",
+        t.is_cancelled AS "isCancelled", t.voluntary AS "isVoluntary",
         COALESCE(conflict.conflicts, '[]'::jsonb) AS "teacherConflicts",
         COALESCE((
           SELECT jsonb_agg(jsonb_build_object('classCode', lunch.class, 'groups', lunch.groups))
@@ -99,7 +101,8 @@ export async function getTimetable(filters: TimetableFilters, mode: TimetableFil
     getPool().query<LessonRoom>(`
       WITH ${effectiveTimetable}
       SELECT history.id::text AS id, history.class AS "classCode", history.weekday,
-        history.period, history.group_num AS "group", history.room
+        history.period, history.room,
+        CASE WHEN history.voluntary THEN NULL ELSE history.group_num END AS "group"
       FROM effective_timetable history
       WHERE EXISTS (
         SELECT 1 FROM effective_timetable t
