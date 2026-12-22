@@ -3,7 +3,7 @@
 import { getPool } from "./db";
 import { effectiveTimetableSql, teacherConflictsSql } from "./timetable-substitutions";
 import type { OnboardingClass } from "./onboarding";
-import { compareClasses, getRoomTransfers, PERIODS, WEEKDAYS, type LessonRoom, type TimetableLesson } from "./timetable";
+import { compareClasses, getRoomTransfers, PERIODS, WEEKDAYS, type LessonRoom, type RoomInfo, type TimetableLesson } from "./timetable";
 import { FILTER_KEYS, isTrailingFilterOption, type FilterKey, type FilterOptions, type TimetableFilters, type TimetableFilterMode, type TimetableResult } from "./timetable-filters";
 
 // SQL identifiers come only from this map; URL values are always parameters.
@@ -31,6 +31,19 @@ export async function getOnboardingClasses(): Promise<OnboardingClass[]> {
     GROUP BY c.code
   `);
   return rows.sort((a, b) => compareClasses(a.classCode, b.classCode));
+}
+
+export async function getRoomInfo(): Promise<RoomInfo> {
+  const [classes, rooms] = await Promise.all([
+    getPool().query<{ code: string; room: string }>(`
+      SELECT code, home_classroom AS room FROM public.classes WHERE home_classroom IS NOT NULL
+    `),
+    getPool().query<{ id: string }>("SELECT id FROM public.rooms WHERE is_computer_room"),
+  ]);
+  return {
+    homeClassrooms: Object.fromEntries(classes.rows.map(({ code, room }) => [code, room])),
+    computerRooms: rooms.rows.map(({ id }) => id),
+  };
 }
 
 export async function getTimetable(filters: TimetableFilters, mode: TimetableFilterMode = "advanced", showSubstitutions = true): Promise<TimetableResult> {

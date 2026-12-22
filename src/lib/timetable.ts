@@ -25,6 +25,10 @@ export function getLunchDescription(classes: LunchClass[]): string {
   return `${classes.length} other ${classes.length === 1 ? "class" : "classes"} having lunch with you: ${names.join(", ")}`;
 }
 
+// Named like in the Bakaláři API
+export type AbsenceType = "Absent" | "AbsentOk" | "AbsentMiss" | "AbsentLate" | "AbsentSchool" | "AbsentSoon" | "DistanceTeaching";
+export type LessonAbsence = { type: AbsenceType; description: string };
+
 export type TimetableLesson = {
   id: string;
   classCode: string;
@@ -45,6 +49,8 @@ export type TimetableLesson = {
   isCancelled: boolean;
   isVoluntary: boolean;
   teacherConflicts: TeacherConflict[];
+  // Only known for the logged in student
+  absence?: LessonAbsence;
 };
 
 // Changed lessons can have a teacher and room but no subject.
@@ -94,6 +100,14 @@ export function getRoomTransfers(lessons: LessonRoom[]): Set<string> {
   }
   return transfers;
 }
+
+// `date` is YYYY-MM-DD. `note` says why a day has no lessons.
+export type TimetableDay = { date: string; note: string | null };
+
+export type RoomInfo = {
+  homeClassrooms: Record<string, string>;
+  computerRooms: string[];
+};
 
 export type TimetableView = "class" | "room" | "teacher";
 

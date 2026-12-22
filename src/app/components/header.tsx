@@ -84,10 +84,11 @@ export default function Header() {
           {LINKS.map(({ href, label, icon }) => {
             const active = href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined}
+              <Link key={href} href={href} title={label} aria-current={active ? "page" : undefined}
                 className={`${itemClass} ${active ? "bg-slate-800/60 text-slate-100" : "text-slate-400"}`}>
                 <FontAwesomeIcon icon={icon} aria-hidden="true" />
-                {label}
+                {/* Icons only on small screens, where all the labels do not fit */}
+                <span className={`sr-only ${active ? "sm:not-sr-only" : "lg:not-sr-only"}`}>{label}</span>
               </Link>
             );
           })}

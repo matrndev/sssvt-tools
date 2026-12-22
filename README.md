@@ -21,6 +21,7 @@ companion project: [matrndev/sssvt-scraper](https://github.com/matrndev/sssvt-sc
 - a vertical bar showing the current time in the timetable
 - highlighted sub lessons
 - voluntary lessons, with their own background color
+- historical timetable: your own timetable for any week of the school year, loaded from bakaláři
 - mobile compatibility
 
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { TimetableFilterMode } from "@/lib/timetable-filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faChevronDown, faSliders, faUtensils, faUserXmark } from "@fortawesome/free-solid-svg-icons"
+import { faChevronDown, faD, faMinus, faN, faO, faP, faSlash, faSliders, faUtensils, faUserXmark, faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons"
 import {
   buildTimetableGrid,
   PERIODS,
@@ -13,6 +13,8 @@ import {
   getLunchDescription,
   getSubjectLabel,
   getTeacherConflictDescription,
+  type AbsenceType,
+  type TimetableDay,
   type TimetableLesson,
   type TimetableView,
 } from "@/lib/timetable";
@@ -28,7 +30,16 @@ type TimetableProps = {
   substitutionsPending?: boolean;
   classTeacher?: string | null;
   homeClassroom?: string | null;
+  // Monday to Friday of a specific week. Without it, the timetable has no dates.
+  days?: (TimetableDay | null)[];
+  // Whether rooms, teachers and classes link to the timetable filtered by them
+  linkFilters?: boolean;
+  currentTime?: boolean;
+  // Leaves out the outer border and margin, for use inside another box
+  embedded?: boolean;
 };
+
+const shortDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 
 const clock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Prague",
@@ -78,6 +89,27 @@ function CurrentTimeIndicator() {
   );
 }
 
+// The same symbols and similar colors as in Bakaláři
+const ABSENCE_CHIPS: Record<AbsenceType, { icon: IconDefinition; className: string }> = {
+  Absent: { icon: faSlash, className: "bg-sky-600" },
+  AbsentOk: { icon: faXmark, className: "bg-green-600" },
+  AbsentMiss: { icon: faN, className: "bg-red-600" },
+  AbsentLate: { icon: faP, className: "bg-orange-700" },
+  AbsentSchool: { icon: faMinus, className: "bg-lime-600" },
+  AbsentSoon: { icon: faO, className: "bg-amber-500" },
+  DistanceTeaching: { icon: faD, className: "bg-teal-500" },
+};
+
+function FilterLink({ href, title, className, children }: {
+  href: string | null;
+  title?: string;
+  className: string;
+  children: ReactNode;
+}) {
+  if (href === null) return <span title={title} className={className}>{children}</span>;
+  return <Link href={href} prefetch={false} title={title} className={`hover:underline ${className}`}>{children}</Link>;
+}
+
 function getLessonTitle(lesson: TimetableLesson) {
   if (lesson.isCancelled) return lesson.substitutionNote || "Cancelled lesson";
   if (lesson.isSubstitution) return lesson.substitutionNote || "Changed lesson";
@@ -94,6 +126,10 @@ export default function Timetable({
   showSubstitutions = true,
   onToggleSubstitutions,
   substitutionsPending = false,
+  days,
+  linkFilters = true,
+  currentTime = true,
+  embedded = false,
 }: TimetableProps) {
   const [highlightSubjects, setHighlightSubjects] = useState(true);
   const [highlightConflicts, setHighlightConflicts] = useState(false);
@@ -104,6 +140,7 @@ export default function Timetable({
   const shouldHighlightConflicts = filterMode === "advanced" && highlightConflicts;
   const grid = buildTimetableGrid(lessons);
   const filterHref = (key: "teacher" | "room" | "class", value: string) => {
+    if (!linkFilters) return null;
     const params = new URLSearchParams({ [key]: value });
     if (filterMode === "advanced") params.set("mode", "advanced");
     if (!showSubstitutions) params.set("substitutions", "false");
@@ -111,7 +148,7 @@ export default function Timetable({
   };
 
   return (
-    <div className="mt-4 min-w-0 w-full max-w-full overflow-hidden rounded-lg border border-slate-500 sm:mt-8">
+    <div className={`min-w-0 w-full max-w-full overflow-hidden ${embedded ? "" : "mt-4 rounded-lg border border-slate-500 sm:mt-8"}`}>
       {showToolbar && (
         <div className="border-b border-slate-500 bg-slate-500/30">
           <button type="button" aria-expanded={toolbarExpanded} aria-controls={toolbarOptionsId}
@@ -143,14 +180,14 @@ export default function Timetable({
               <span className={`size-4 rounded-full bg-slate-200 transition-transform motion-reduce:transition-none ${shouldHighlightConflicts ? "translate-x-4" : "translate-x-0"}`} />
             </span>
           </button>}
-          <button title="Display a red bar indicating the current time" type="button" role="switch" aria-checked={showCurrentTime}
+          {currentTime && <button title="Display a red bar indicating the current time" type="button" role="switch" aria-checked={showCurrentTime}
             onClick={() => setShowCurrentTime((enabled) => !enabled)}
             className="group/time inline-flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-left text-xs text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400 sm:min-h-9 sm:w-auto sm:justify-start sm:text-sm">
             <span>Show current time</span>
             <span aria-hidden="true" className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${showCurrentTime ? "bg-blue-400/60 group-hover/time:bg-blue-400/70" : "bg-slate-700 group-hover/time:bg-slate-600"}`}>
               <span className={`size-4 rounded-full bg-slate-200 transition-transform motion-reduce:transition-none ${showCurrentTime ? "translate-x-4" : "translate-x-0"}`} />
             </span>
-          </button>
+          </button>}
           <button type="button" role="switch" aria-checked={highlightSubjects}
             onClick={() => setHighlightSubjects((enabled) => !enabled)}
             className="group/highlight inline-flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-left text-xs text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400 sm:min-h-9 sm:w-auto sm:justify-start sm:text-sm">
@@ -164,7 +201,7 @@ export default function Timetable({
       )}
       <div className="min-w-0 w-full max-w-full overflow-x-auto overscroll-x-contain text-center" role="region" aria-label={title} tabIndex={0}>
         <div className="relative isolate min-w-212 sm:min-w-232">
-        {showCurrentTime && <CurrentTimeIndicator />}
+        {currentTime && showCurrentTime && <CurrentTimeIndicator />}
         <table className="bg-slate-900 w-full table-fixed border-separate border-spacing-0 text-center text-sm sm:text-base">
           <thead className={"bg-slate-700"}>
             <tr>
@@ -182,8 +219,13 @@ export default function Timetable({
           <tbody>
             {grid.map((day, dayIndex) => (
               <tr key={WEEKDAYS[dayIndex]}>
-                <th scope="row" className="sticky left-0 z-40 border-r border-slate-500 border-t bg-slate-700 text-xs sm:text-sm">{WEEKDAYS[dayIndex]}</th>
-                {day.map((cell, periodIndex) => (
+                <th scope="row" className="sticky left-0 z-40 border-r border-slate-500 border-t bg-slate-700 text-xs sm:text-sm">
+                  {WEEKDAYS[dayIndex]}
+                  {days?.[dayIndex] && <time dateTime={days[dayIndex].date} className="block whitespace-nowrap text-[10px] font-light sm:text-xs">{shortDate.format(new Date(days[dayIndex].date))}</time>}
+                </th>
+                {days?.[dayIndex]?.note && day.every((cell) => cell.length === 0) ? (
+                  <td colSpan={PERIODS.length} className="h-24 border-t border-slate-500 text-sm text-slate-400 sm:h-28">{days[dayIndex].note}</td>
+                ) : day.map((cell, periodIndex) => (
                   <td key={periodIndex} className={"border-r border-t border-slate-500 p-0 align-top last:border-r-0"}>
                       <div
                         className="grid auto-rows-fr divide-slate-600 divide-y divide-dashed [--lesson-height:3rem] sm:[--lesson-height:3.5rem]"
@@ -229,14 +271,13 @@ export default function Timetable({
                               </span>
                             )}
                             {lesson.room && (
-                                <Link
+                                <FilterLink
                                     href={filterHref("room", lesson.room)}
-                                    prefetch={false}
                                     title={lesson.isComputerRoom ? `Computer Room ${lesson.room}` : `Room ${lesson.room}`}
-                                    className={`hover:underline absolute inline-flex items-center gap-1 text-[9px] leading-3 top-1 right-1 sm:text-[11px] rounded p-0.5 ${lesson.requiresRoomTransfer ? "font-bold" : ""} ${lesson.room === lesson.homeClassroom ? "bg-purple-600/60 border-purple-600" : lesson.isComputerRoom ? "bg-teal-600/60 border-teal-600" : "bg-gray-600/60 border-gray-600"}`}
+                                    className={`absolute inline-flex items-center gap-1 text-[9px] leading-3 top-1 right-1 sm:text-[11px] rounded p-0.5 ${lesson.requiresRoomTransfer ? "font-bold" : ""} ${lesson.room === lesson.homeClassroom ? "bg-purple-600/60 border-purple-600" : lesson.isComputerRoom ? "bg-teal-600/60 border-teal-600" : "bg-gray-600/60 border-gray-600"}`}
                                 >
                                     <span>{lesson.room}</span>
-                                </Link>
+                                </FilterLink>
                             )}
                             <p className="leading-4 sm:leading-5">
                               {lesson.subject === "oběd" ? (
@@ -249,24 +290,30 @@ export default function Timetable({
                               )}
                             </p>
                             {lesson.teacher && (
-                              <Link
-                                className="text-[11px] leading-3 hover:underline sm:text-xs sm:leading-4 text-slate-300"
-                                prefetch={false}
+                              <FilterLink
+                                className="text-[11px] leading-3 sm:text-xs sm:leading-4 text-slate-300"
                                 href={filterHref("teacher", lesson.teacher)}
                                 title={lesson.teacherName ?? undefined}
                               >
                                 {lesson.teacher}
-                              </Link>
+                              </FilterLink>
                             )}
                             {view !== "class" && (
-                              <Link
+                              <FilterLink
                                     href={filterHref("class", lesson.classCode)}
-                                    prefetch={false}
                                     title={`Class ${lesson.classCode}`}
-                                    className={`hover:underline absolute bottom-1 left-1 rounded bg-gray-600/60 p-0.5 text-[9px] leading-3 sm:text-[11px]`}
+                                    className="absolute bottom-1 left-1 rounded bg-gray-600/60 p-0.5 text-[9px] leading-3 sm:text-[11px]"
                                 >
                                     <span>{lesson.classCode}</span>
-                                </Link>
+                                </FilterLink>
+                            )}
+                            {lesson.absence && (
+                              <span title={lesson.absence.description}
+                                className={`absolute right-1 bottom-1 inline-flex size-4 items-center justify-center rounded text-[10px] text-white sm:size-4.5 sm:text-xs ${ABSENCE_CHIPS[lesson.absence.type].className}`}>
+                                {/* Bakaláři's slash leans the other way */}
+                                <FontAwesomeIcon icon={ABSENCE_CHIPS[lesson.absence.type].icon} flip={lesson.absence.type === "Absent" ? "horizontal" : undefined} aria-hidden="true" />
+                                <span className="sr-only">{lesson.absence.description}</span>
+                              </span>
                             )}
                             {/* {lesson.isComputerRoom && (
                               <span title="Computer room" className="absolute bottom-1 right-1 inline-flex h-4 items-center rounded bg-yellow-600/40 p-0.5 text-[9px] leading-3 sm:text-[11px]">
