@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { TimetableFilterMode } from "@/lib/timetable-filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faChevronDown, faD, faMinus, faN, faO, faP, faSlash, faSliders, faUtensils, faUserXmark, faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons"
+import { faChevronDown, faD, faMinus, faN, faO, faP, faRightLeft, faSlash, faSliders, faUtensils, faUserXmark, faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons"
 import {
   buildTimetableGrid,
   PERIODS,
@@ -37,6 +37,8 @@ type TimetableProps = {
   currentTime?: boolean;
   // Leaves out the outer border and margin, for use inside another box
   embedded?: boolean;
+  // Offers coloring lessons by absence. Only useful when the lessons have absences.
+  absenceSwitch?: boolean;
 };
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
@@ -100,6 +102,30 @@ const ABSENCE_CHIPS: Record<AbsenceType, { icon: IconDefinition; className: stri
   DistanceTeaching: { icon: faD, className: "bg-teal-500" },
 };
 
+// Unlike the chips, whole lessons need colors that can't be mixed up. Bakaláři's green, lime and teal,
+// or red and orange, are too close to each other, also for color blind people.
+const ABSENCE_BACKGROUNDS: Record<AbsenceType, string> = {
+  Absent: "bg-blue-600 text-white",
+  AbsentOk: "bg-green-700 text-white",
+  AbsentMiss: "bg-red-600 text-white",
+  AbsentLate: "bg-orange-400 text-slate-950",
+  AbsentSchool: "bg-yellow-300 text-slate-950",
+  AbsentSoon: "bg-pink-400 text-slate-950",
+  DistanceTeaching: "bg-cyan-300 text-slate-950",
+};
+
+// The normal chip colors are see-through, so they would be unreadable on the vibrant backgrounds.
+const NEUTRAL_CHIP = "bg-slate-950/75 text-white";
+
+function getLessonBackground(lesson: TimetableLesson, highlightConflict: boolean, colorAbsences: boolean) {
+  if (highlightConflict) return "bg-red-900 text-white";
+  if (colorAbsences && lesson.absence) return ABSENCE_BACKGROUNDS[lesson.absence.type];
+  // While coloring absences, substitutions have a chip instead
+  if (lesson.isSubstitution && !colorAbsences) return "bg-yellow-500/30";
+  if (lesson.isVoluntary) return "bg-cyan-800/50";
+  return lesson.subject === "oběd" || (lesson.subject === "" && !lesson.isSubstitution) ? "bg-slate-900" : "bg-slate-800";
+}
+
 function FilterLink({ href, title, className, children }: {
   href: string | null;
   title?: string;
@@ -130,10 +156,12 @@ export default function Timetable({
   linkFilters = true,
   currentTime = true,
   embedded = false,
+  absenceSwitch = false,
 }: TimetableProps) {
   const [highlightSubjects, setHighlightSubjects] = useState(true);
   const [highlightConflicts, setHighlightConflicts] = useState(false);
   const [showCurrentTime, setShowCurrentTime] = useState(true);
+  const [colorAbsences, setColorAbsences] = useState(false);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [hoveredSubject, setHoveredSubject] = useState<string | null>(null);
   const toolbarOptionsId = useId();
@@ -186,6 +214,14 @@ export default function Timetable({
             <span>Show current time</span>
             <span aria-hidden="true" className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${showCurrentTime ? "bg-blue-400/60 group-hover/time:bg-blue-400/70" : "bg-slate-700 group-hover/time:bg-slate-600"}`}>
               <span className={`size-4 rounded-full bg-slate-200 transition-transform motion-reduce:transition-none ${showCurrentTime ? "translate-x-4" : "translate-x-0"}`} />
+            </span>
+          </button>}
+          {absenceSwitch && <button title="Color lessons by your absence instead of by substitutions" type="button" role="switch" aria-checked={colorAbsences}
+            onClick={() => setColorAbsences((enabled) => !enabled)}
+            className="group/absences inline-flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-left text-xs text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400 sm:min-h-9 sm:w-auto sm:justify-start sm:text-sm">
+            <span>Color by absence</span>
+            <span aria-hidden="true" className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${colorAbsences ? "bg-blue-400/60 group-hover/absences:bg-blue-400/70" : "bg-slate-700 group-hover/absences:bg-slate-600"}`}>
+              <span className={`size-4 rounded-full bg-slate-200 transition-transform motion-reduce:transition-none ${colorAbsences ? "translate-x-4" : "translate-x-0"}`} />
             </span>
           </button>}
           <button type="button" role="switch" aria-checked={highlightSubjects}
@@ -242,7 +278,7 @@ export default function Timetable({
                             }}
                             onPointerLeave={() => setHoveredSubject(null)}
                             onPointerCancel={() => setHoveredSubject(null)}
-                            className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${shouldHighlightConflicts && lesson.teacherConflicts.length ? "bg-red-900 text-white" : lesson.isSubstitution ? "bg-yellow-500/30" : lesson.isVoluntary ? "bg-cyan-800/50" : lesson.subject === "oběd" || lesson.subject === "" ? "bg-slate-900" : "bg-slate-800"}`}>
+                            className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${getLessonBackground(lesson, shouldHighlightConflicts && lesson.teacherConflicts.length > 0, colorAbsences)}`}>
                             {lesson.isSubstitution && <span className="sr-only">{lesson.isCancelled ? "Cancelled lesson" : "Substitution"}{lesson.substitutionNote ? `: ${lesson.substitutionNote} ` : ""}. </span>}
                             {lesson.isVoluntary && <span className="sr-only">Voluntary lesson. </span>}
                             {shouldHighlightConflicts && lesson.teacherConflicts.length > 0 && <>
@@ -263,10 +299,10 @@ export default function Timetable({
                             </>}
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none absolute inset-0 z-10 ${highlightSubjects && hoveredSubject === lesson.subject ? "border-2 border-blue-400" : ""}`}
+                              className={`pointer-events-none absolute inset-0 z-10 ${highlightSubjects && hoveredSubject === lesson.subject ? `border-2 ${colorAbsences && lesson.absence ? "border-current" : "border-blue-400"}` : ""}`}
                             />
                             {lesson.group !== null && (
-                              <span title={`Group ${lesson.group}`} className={`absolute top-1 left-1 text-[9px] leading-3 sm:text-[11px] rounded p-0.5 ${getGroupColor(lesson.group)}`}>
+                              <span title={`Group ${lesson.group}`} className={`absolute top-1 left-1 text-[9px] leading-3 sm:text-[11px] rounded p-0.5 ${colorAbsences && lesson.absence ? NEUTRAL_CHIP : getGroupColor(lesson.group)}`}>
                                 {lesson.group}.
                               </span>
                             )}
@@ -274,7 +310,7 @@ export default function Timetable({
                                 <FilterLink
                                     href={filterHref("room", lesson.room)}
                                     title={lesson.isComputerRoom ? `Computer Room ${lesson.room}` : `Room ${lesson.room}`}
-                                    className={`absolute inline-flex items-center gap-1 text-[9px] leading-3 top-1 right-1 sm:text-[11px] rounded p-0.5 ${lesson.requiresRoomTransfer ? "font-bold" : ""} ${lesson.room === lesson.homeClassroom ? "bg-purple-600/60 border-purple-600" : lesson.isComputerRoom ? "bg-teal-600/60 border-teal-600" : "bg-gray-600/60 border-gray-600"}`}
+                                    className={`absolute inline-flex items-center gap-1 text-[9px] leading-3 top-1 right-1 sm:text-[11px] rounded p-0.5 ${lesson.requiresRoomTransfer ? "font-bold" : ""} ${colorAbsences && lesson.absence ? NEUTRAL_CHIP : lesson.room === lesson.homeClassroom ? "bg-purple-600/60 border-purple-600" : lesson.isComputerRoom ? "bg-teal-600/60 border-teal-600" : "bg-gray-600/60 border-gray-600"}`}
                                 >
                                     <span>{lesson.room}</span>
                                 </FilterLink>
@@ -291,7 +327,7 @@ export default function Timetable({
                             </p>
                             {lesson.teacher && (
                               <FilterLink
-                                className="text-[11px] leading-3 sm:text-xs sm:leading-4 text-slate-300"
+                                className={`text-[11px] leading-3 sm:text-xs sm:leading-4 ${colorAbsences && lesson.absence ? "" : "text-slate-300"}`}
                                 href={filterHref("teacher", lesson.teacher)}
                                 title={lesson.teacherName ?? undefined}
                               >
@@ -307,9 +343,15 @@ export default function Timetable({
                                     <span>{lesson.classCode}</span>
                                 </FilterLink>
                             )}
+                            {colorAbsences && lesson.isSubstitution && (
+                              <span title={getLessonTitle(lesson)} aria-hidden="true"
+                                className="absolute bottom-1 left-1 inline-flex size-4 items-center justify-center rounded bg-slate-950/75 text-[9px] text-yellow-300 sm:size-4.5 sm:text-[11px]">
+                                <FontAwesomeIcon icon={faRightLeft} />
+                              </span>
+                            )}
                             {lesson.absence && (
                               <span title={lesson.absence.description}
-                                className={`absolute right-1 bottom-1 inline-flex size-4 items-center justify-center rounded text-[10px] text-white sm:size-4.5 sm:text-xs ${ABSENCE_CHIPS[lesson.absence.type].className}`}>
+                                className={`absolute right-1 bottom-1 inline-flex size-4 items-center justify-center rounded text-[10px] text-white sm:size-4.5 sm:text-xs ${colorAbsences ? NEUTRAL_CHIP : ABSENCE_CHIPS[lesson.absence.type].className}`}>
                                 {/* Bakaláři's slash leans the other way */}
                                 <FontAwesomeIcon icon={ABSENCE_CHIPS[lesson.absence.type].icon} flip={lesson.absence.type === "Absent" ? "horizontal" : undefined} aria-hidden="true" />
                                 <span className="sr-only">{lesson.absence.description}</span>

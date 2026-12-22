@@ -120,7 +120,7 @@ export default function HistoricalTimetable({ roomInfo }: { roomInfo: RoomInfo }
         </div>
       ) : timetable ? (
         <div className={`transition-opacity motion-reduce:transition-none ${isPending ? "opacity-50" : ""}`}>
-          <Timetable title={`Timetable for ${range}`} lessons={timetable.lessons} days={timetable.days} linkFilters={false} currentTime={false} embedded />
+          <Timetable title={`Timetable for ${range}`} lessons={timetable.lessons} days={timetable.days} linkFilters={false} currentTime={false} showToolbar absenceSwitch embedded />
           {absencesFailed && (
             <p role="alert" className="border-t border-slate-500 px-4 py-2 text-center text-xs text-red-300">
               Could not load your absences.{" "}
