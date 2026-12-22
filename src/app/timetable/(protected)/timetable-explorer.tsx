@@ -3,9 +3,9 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCheck, faChevronDown, faRotateLeft, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faChevronDown, faPen, faRotateLeft, faTrash } from "@fortawesome/free-solid-svg-icons";
 import Timetable from "@/app/components/timetable";
-import { defaultTimetableFilters } from "@/lib/onboarding";
+import { defaultTimetableFilters, ONBOARDING_STORAGE_KEY } from "@/lib/onboarding";
 import { useTimetablePreferences } from "./preferences-gate";
 import {
   FILTER_KEYS, FILTER_LABELS, isTrailingFilterOption, readTimetableFilters, updateEasyTimetableFilters,
@@ -133,6 +133,11 @@ export default function TimetableExplorer({ data, filters, mode, showSubstitutio
     replaceFilters(defaults);
   }
 
+  function changeDefaults() {
+    window.localStorage.removeItem(ONBOARDING_STORAGE_KEY);
+    router.push("/timetable/onboarding");
+  }
+
   function toggleMode() {
     replaceFilters(isAdvanced ? defaults : readTimetableFilters({}), isAdvanced ? "easy" : "advanced");
   }
@@ -170,11 +175,13 @@ export default function TimetableExplorer({ data, filters, mode, showSubstitutio
         </div>}
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
-            <div className="flex min-w-0 flex-col items-start">
+            <div className="flex min-w-0 flex-col items-stretch">
               <button type="button" onClick={resetToDefaults} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs text-slate-300 transition-colors hover:bg-slate-800/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400 sm:text-sm">
-                <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" /><span>Reset to defaults<Link href={""} className="block text-xs text-slate-400 hover:underline">{preferences.groups.length > 0 ? `${preferences.classCode}, groups ${preferences.groups.join(", ")}` : "whole class"}</Link></span>
+                <span aria-hidden="true" className="flex w-4.5 shrink-0 justify-center"><FontAwesomeIcon icon={faRotateLeft} className="size-3.5 text-slate-400" /></span><span>Reset to defaults<Link href={""} className="block text-xs text-slate-400 hover:underline">{preferences.groups.length > 0 ? `${preferences.classCode}, groups ${preferences.groups.join(", ")}` : "whole class"}</Link></span>
               </button>
-              {/* <Link href="/onboarding" className="ml-7.5 py-1 text-xs text-slate-400 underline-offset-4 transition-colors hover:text-slate-300 hover:underline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400">Change defaults</Link> */}
+              <button type="button" onClick={changeDefaults} className="inline-flex cursor-pointer items-center gap-2 rounded px-2 py-0.5 text-[11px] leading-4 text-slate-500 transition-colors hover:bg-slate-800/60 hover:text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400">
+                <span aria-hidden="true" className="flex w-4.5 shrink-0 justify-center"><FontAwesomeIcon icon={faPen} className="size-2.5" /></span>Change defaults
+              </button>
             </div>
             {isAdvanced && <button type="button" disabled={activeCount === 0} onClick={() => replaceFilters(readTimetableFilters({}))} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs text-slate-300 transition-colors hover:bg-slate-800/60 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400 sm:text-sm`}>
               <FontAwesomeIcon icon={faTrash} aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />Clear all filters

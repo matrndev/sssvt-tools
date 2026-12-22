@@ -35,7 +35,7 @@ export default function PreferencesGate({ children }: { children: ReactNode }) {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const preferences = parseOnboardingPreferences(raw);
   const hasFilters = FILTER_KEYS.some((key) => searchParams.getAll(key).some(Boolean));
-  const destination = raw === undefined ? null : !preferences ? "/onboarding"
+  const destination = raw === undefined ? null : !preferences ? "/timetable/onboarding"
     : !hasFilters && searchParams.get("view") !== "all" && searchParams.get("mode") !== "advanced"
       ? defaultTimetableUrl(preferences, searchParams.toString()) : null;
 
