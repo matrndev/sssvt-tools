@@ -1,5 +1,6 @@
 const BASE_URL = "https://is.sssvt.cz/IS";
 const STORAGE_KEY = "sssvt-tools:bakalari-access";
+const TOKEN_EVENT = "sssvt-tools:bakalari-token";
 
 export type BakalariUser = {
   UserUID: string;
@@ -17,6 +18,24 @@ function loginErrorMessage(status: number, code: unknown) {
   if (code === "invalid_grant") return "Wrong username or password.";
   if (status >= 500) return "Bakaláři is having problems right now. Try again later.";
   return `Login failed (${typeof code === "string" ? code : status}). Try again later.`;
+}
+
+export function getToken() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+// `storage` only fires in other tabs, so login and logout also announce changes in this one.
+export function subscribeToToken(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(TOKEN_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(TOKEN_EVENT, onChange);
+  };
 }
 
 export async function login(username: string, password: string) {
@@ -37,14 +56,16 @@ export async function login(username: string, password: string) {
     throw new BakalariError(loginErrorMessage(res.status, data.error));
   }
   localStorage.setItem(STORAGE_KEY, data.access_token);
+  window.dispatchEvent(new Event(TOKEN_EVENT));
 }
 
 export function logout() {
   localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(TOKEN_EVENT));
 }
 
 export async function bakalariFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = localStorage.getItem(STORAGE_KEY);
+  const token = getToken();
   if (!token) throw new NotLoggedInError("Not logged in");
 
   const headers = new Headers(init.headers);
@@ -53,7 +74,7 @@ export async function bakalariFetch(path: string, init: RequestInit = {}): Promi
 
   if (res.status === 401) {
     // Expired token. Keep it if a new login replaced it in the meantime
-    if (localStorage.getItem(STORAGE_KEY) === token) logout();
+    if (getToken() === token) logout();
     throw new NotLoggedInError("Your login has expired");
   }
   if (!res.ok) throw new BakalariError(`Bakaláři returned ${res.status} for ${path}`);

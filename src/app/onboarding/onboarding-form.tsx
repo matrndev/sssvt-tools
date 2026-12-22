@@ -39,7 +39,7 @@ export default function OnboardingForm({ classes }: { classes: OnboardingClass[]
     };
 
     return (
-        <main className="flex min-h-dvh w-full items-center justify-center px-4 py-8 sm:px-6">
+        <main className="flex w-full flex-1 items-center justify-center px-4 py-8 sm:px-6">
             <section className="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900/40 p-6 shadow-lg shadow-black/10 sm:p-8">
                 <form onSubmit={startApp} className="space-y-6">
                     <div>

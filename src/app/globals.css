@@ -9,6 +9,11 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-rubik);
+  --animate-fade-in: fade-in 150ms var(--ease-out);
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
 }
 
 /* @media (prefers-color-scheme: dark) {
