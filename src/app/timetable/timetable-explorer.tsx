@@ -50,7 +50,11 @@ function FilterDropdown({ filterKey, options, selected, onChange, easy = false, 
 
   return (
     <details ref={details} className="group relative min-w-0 open:z-20" name="timetable-filter"
-      onToggle={(event) => { if (!event.currentTarget.open) setQuery(""); }}
+      onToggle={(event) => {
+        if (event.currentTarget.open) {
+          if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+        } else setQuery("");
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
       }}
@@ -64,7 +68,7 @@ function FilterDropdown({ filterKey, options, selected, onChange, easy = false, 
       </summary>
       <div className={`absolute top-[calc(100%+0.5rem)] left-0 w-full sm:w-76 sm:min-w-full sm:max-w-[calc(100vw-3rem)] rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl shadow-black/30 ${["teacher", "room", "period", "subject"].includes(filterKey) ? "sm:right-0 sm:left-auto" : ""}`}>
         <input type="search" aria-label={`Search ${label.toLowerCase()} options`} placeholder={`Search ${label.toLowerCase()}...`}
-          value={query} onChange={(event) => setQuery(event.target.value)} className="w-full rounded-md border border-slate-600 bg-slate-800 p-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue-400" />
+          value={query} onChange={(event) => setQuery(event.target.value)} className="w-full rounded-md border border-slate-600 bg-slate-800 p-2 text-sm outline-none focus:border-slate-400" />
         <div className="mt-2 flex items-center justify-between gap-1">
           {!(filterKey === "class" && easy) && <button type="button" className="min-h-8 cursor-pointer rounded-md border border-transparent px-2 py-1.5 text-left text-xs text-slate-400 transition-colors enabled:hover:bg-slate-800 enabled:hover:text-slate-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400 disabled:cursor-default disabled:text-slate-600" disabled={selected.length === 0}
             onClick={() => { onChange([]); if (single) closeDropdown(); }}>{compact ? "Show all groups" : `Clear selection`}</button>}
