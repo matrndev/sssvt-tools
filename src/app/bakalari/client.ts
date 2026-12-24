@@ -7,6 +7,8 @@ export type BakalariUser = {
   FullName: string;
   UserType: string;
   UserTypeText: string;
+  // 13 is the last year of a four-year school
+  StudyYear: number;
   Class: { Id: string; Abbrev: string; Name: string } | null;
 };
 

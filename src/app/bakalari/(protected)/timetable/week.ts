@@ -1,6 +1,7 @@
 // All dates here are YYYY-MM-DD strings, which also compare correctly as strings.
 const pragueDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" });
 const mediumDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const weekdayDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 
 export const getToday = () => pragueDate.format(new Date());
 
@@ -25,3 +26,6 @@ export function getSchoolYear(today: string) {
 }
 
 export const formatDateRange = (start: string, end: string) => mediumDate.formatRange(new Date(start), new Date(end));
+
+// Like "Mon 30 Nov"
+export const formatDay = (date: string) => weekdayDate.format(new Date(date)).replace(",", "");

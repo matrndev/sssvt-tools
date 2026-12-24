@@ -1,21 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCalendarDays, faChevronLeft, faChevronRight, faCircleXmark } from "@fortawesome/free-solid-svg-icons";
+import { faCircleXmark } from "@fortawesome/free-solid-svg-icons";
 import Timetable from "@/app/components/timetable";
 import type { RoomInfo } from "@/lib/timetable";
 import { BakalariError, NotLoggedInError } from "../../client";
 import { getActualTimetable, parseActualTimetable, type WeekTimetable } from "./actual-timetable";
 import { getAbsences } from "./lesson-absences";
 import { addDays, formatDateRange, getMonday, getSchoolYear, getToday, isDate } from "./week";
+import WeekNavigation from "./week-navigation";
 
 type Result = { week: string; timetable: WeekTimetable; absencesFailed: boolean } | { week: string; error: string };
-
-// As wide as the timetable's day column, so the left arrow lines up with it
-const arrowClass =
-  "flex w-12 shrink-0 cursor-pointer items-center justify-center border-slate-500 text-slate-300 transition-colors enabled:hover:bg-slate-500/20 enabled:hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-400 disabled:cursor-default disabled:text-slate-600 sm:w-14";
 
 export default function HistoricalTimetable({ roomInfo }: { roomInfo: RoomInfo }) {
   const dateParam = useSearchParams().get("date");
@@ -30,7 +27,6 @@ export default function HistoricalTimetable({ roomInfo }: { roomInfo: RoomInfo }
 
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const dateInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -79,35 +75,7 @@ export default function HistoricalTimetable({ roomInfo }: { roomInfo: RoomInfo }
 
   return (
     <div aria-busy={isPending} className="mt-4 overflow-hidden rounded-lg border border-slate-500">
-      <div className="flex min-h-14 border-b border-slate-500 bg-slate-500/30">
-        <button type="button" aria-label="Previous week" title="Previous week" disabled={week <= getMonday(start)}
-          onClick={() => goTo(addDays(week, -7))} className={`border-r ${arrowClass}`}>
-          <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" className="size-3.5" />
-        </button>
-        <div className="flex min-w-0 flex-1 flex-col items-center justify-center py-1.5 text-center">
-          <div className="relative">
-            {/* Only here for its date picker, which opens next to it */}
-            <input ref={dateInput} type="date" tabIndex={-1} aria-hidden="true" min={start} max={end} value={date}
-              onChange={(event) => { if (isDate(event.target.value)) goTo(event.target.value); }}
-              className="pointer-events-none absolute inset-0 size-full opacity-0 scheme-dark" />
-            <button type="button" title="Choose a week" onClick={() => dateInput.current?.showPicker()}
-              className="relative inline-flex min-h-7 cursor-pointer items-center gap-2 rounded px-2 text-sm font-medium text-slate-200 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-blue-400 sm:text-base">
-              <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />
-              {range}
-            </button>
-          </div>
-          {week === getMonday(today) ? <p className="text-xs leading-5 text-slate-400">This week</p> : (
-            <button type="button" onClick={() => goTo(today)}
-              className="cursor-pointer rounded px-2 text-xs leading-5 text-blue-300 hover:underline focus-visible:outline-2 focus-visible:outline-blue-400">
-              Back to this week
-            </button>
-          )}
-        </div>
-        <button type="button" aria-label="Next week" title="Next week" disabled={week >= getMonday(end)}
-          onClick={() => goTo(addDays(week, 7))} className={`border-l ${arrowClass}`}>
-          <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" className="size-3.5" />
-        </button>
-      </div>
+      <WeekNavigation date={date} today={today} min={start} max={end} range={range} onChange={goTo} />
       <p role="status" className="sr-only">{isPending ? "Loading timetable…" : ""}</p>
 
       {error ? (

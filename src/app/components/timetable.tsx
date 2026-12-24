@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { TimetableFilterMode } from "@/lib/timetable-filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faChevronDown, faD, faMinus, faN, faO, faP, faRightLeft, faSlash, faSliders, faUtensils, faUserXmark, faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons"
+import { faCheck, faChevronDown, faD, faMinus, faN, faO, faP, faRightLeft, faSlash, faSliders, faUtensils, faUserXmark, faXmark, type IconDefinition } from "@fortawesome/free-solid-svg-icons"
 import {
   buildTimetableGrid,
   PERIODS,
@@ -37,8 +37,17 @@ type TimetableProps = {
   currentTime?: boolean;
   // Leaves out the outer border and margin, for use inside another box
   embedded?: boolean;
+  // Shorter rows
+  compact?: boolean;
   // Offers coloring lessons by absence. Only useful when the lessons have absences.
   absenceSwitch?: boolean;
+  selection?: LessonSelection;
+};
+
+export type LessonSelection = {
+  // undefined for lessons that can't be selected
+  isSelected: (lesson: TimetableLesson) => boolean | undefined;
+  onToggle: (lesson: TimetableLesson) => void;
 };
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
@@ -92,7 +101,7 @@ function CurrentTimeIndicator() {
 }
 
 // The same symbols and similar colors as in Bakaláři
-const ABSENCE_CHIPS: Record<AbsenceType, { icon: IconDefinition; className: string }> = {
+export const ABSENCE_CHIPS: Record<AbsenceType, { icon: IconDefinition; className: string }> = {
   Absent: { icon: faSlash, className: "bg-sky-600" },
   AbsentOk: { icon: faXmark, className: "bg-green-600" },
   AbsentMiss: { icon: faN, className: "bg-red-600" },
@@ -156,7 +165,9 @@ export default function Timetable({
   linkFilters = true,
   currentTime = true,
   embedded = false,
+  compact = false,
   absenceSwitch = false,
+  selection,
 }: TimetableProps) {
   const [highlightSubjects, setHighlightSubjects] = useState(true);
   const [highlightConflicts, setHighlightConflicts] = useState(false);
@@ -165,6 +176,8 @@ export default function Timetable({
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const [hoveredSubject, setHoveredSubject] = useState<string | null>(null);
   const toolbarOptionsId = useId();
+  // While selecting lessons, an outline on others would look like they are selected too
+  const shouldHighlightSubjects = highlightSubjects && !selection;
   const shouldHighlightConflicts = filterMode === "advanced" && highlightConflicts;
   const grid = buildTimetableGrid(lessons);
   const filterHref = (key: "teacher" | "room" | "class", value: string) => {
@@ -260,25 +273,36 @@ export default function Timetable({
                   {days?.[dayIndex] && <time dateTime={days[dayIndex].date} className="block whitespace-nowrap text-[10px] font-light sm:text-xs">{shortDate.format(new Date(days[dayIndex].date))}</time>}
                 </th>
                 {days?.[dayIndex]?.note && day.every((cell) => cell.length === 0) ? (
-                  <td colSpan={PERIODS.length} className="h-24 border-t border-slate-500 text-sm text-slate-400 sm:h-28">{days[dayIndex].note}</td>
+                  <td colSpan={PERIODS.length} className={`border-t border-slate-500 text-sm text-slate-400 ${compact ? "h-20 sm:h-22" : "h-24 sm:h-28"}`}>{days[dayIndex].note}</td>
                 ) : day.map((cell, periodIndex) => (
                   <td key={periodIndex} className={"border-r border-t border-slate-500 p-0 align-top last:border-r-0"}>
                       <div
-                        className="grid auto-rows-fr divide-slate-600 divide-y divide-dashed [--lesson-height:3rem] sm:[--lesson-height:3.5rem]"
+                        className={`grid auto-rows-fr divide-slate-600 divide-y divide-dashed ${compact ? "[--lesson-height:2.5rem] sm:[--lesson-height:2.75rem]" : "[--lesson-height:3rem] sm:[--lesson-height:3.5rem]"}`}
                         style={{ height: `calc(${Math.max(2, ...day.map((lessons) => lessons.length))} * var(--lesson-height))` }}
                         aria-label={cell.length === 0 ? "No lesson" : undefined}
                       >
-                        {cell.map((lesson) => (
-                          <div key={lesson.id}
+                        {cell.map((lesson) => {
+                          const isSelected = selection?.isSelected(lesson);
+                          const isVibrant = isSelected || (colorAbsences && lesson.absence !== undefined);
+                          return <div key={lesson.id}
                             title={getLessonTitle(lesson)}
                             onPointerEnter={(event) => {
                               if (event.pointerType !== "touch") {
-                                setHoveredSubject(highlightSubjects && lesson.subject.trim() && lesson.subject !== "oběd" ? lesson.subject : null);
+                                setHoveredSubject(shouldHighlightSubjects && lesson.subject.trim() && lesson.subject !== "oběd" ? lesson.subject : null);
                               }
                             }}
                             onPointerLeave={() => setHoveredSubject(null)}
                             onPointerCancel={() => setHoveredSubject(null)}
-                            className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${getLessonBackground(lesson, shouldHighlightConflicts && lesson.teacherConflicts.length > 0, colorAbsences)}`}>
+                            className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${isSelected ? "bg-blue-600 text-white" : getLessonBackground(lesson, shouldHighlightConflicts && lesson.teacherConflicts.length > 0, colorAbsences)} ${selection && isSelected === undefined ? "opacity-50" : ""}`}>
+                            {selection && isSelected !== undefined && (
+                              <button type="button" aria-pressed={isSelected}
+                                aria-label={`${lesson.subjectName || getSubjectLabel(lesson)}, ${WEEKDAYS[dayIndex]}, lesson ${lesson.period}`}
+                                onClick={() => selection.onToggle(lesson)}
+                                className="absolute inset-0 z-20 cursor-pointer transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-300" />
+                            )}
+                            {isSelected && (
+                              <FontAwesomeIcon icon={faCheck} aria-hidden="true" className="absolute bottom-1.5 left-1.5 size-2.5 sm:size-3" />
+                            )}
                             {lesson.isSubstitution && <span className="sr-only">{lesson.isCancelled ? "Cancelled lesson" : "Substitution"}{lesson.substitutionNote ? `: ${lesson.substitutionNote} ` : ""}. </span>}
                             {lesson.isVoluntary && <span className="sr-only">Voluntary lesson. </span>}
                             {shouldHighlightConflicts && lesson.teacherConflicts.length > 0 && <>
@@ -299,10 +323,10 @@ export default function Timetable({
                             </>}
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none absolute inset-0 z-10 ${highlightSubjects && hoveredSubject === lesson.subject ? `border-2 ${colorAbsences && lesson.absence ? "border-current" : "border-blue-400"}` : ""}`}
+                              className={`pointer-events-none absolute inset-0 z-10 ${shouldHighlightSubjects && hoveredSubject === lesson.subject ? `border-2 ${isVibrant ? "border-current" : "border-blue-400"}` : ""}`}
                             />
                             {lesson.group !== null && (
-                              <span title={`Group ${lesson.group}`} className={`absolute top-1 left-1 text-[9px] leading-3 sm:text-[11px] rounded p-0.5 ${colorAbsences && lesson.absence ? NEUTRAL_CHIP : getGroupColor(lesson.group)}`}>
+                              <span title={`Group ${lesson.group}`} className={`absolute top-1 left-1 text-[9px] leading-3 sm:text-[11px] rounded p-0.5 ${isVibrant ? NEUTRAL_CHIP : getGroupColor(lesson.group)}`}>
                                 {lesson.group}.
                               </span>
                             )}
@@ -310,7 +334,7 @@ export default function Timetable({
                                 <FilterLink
                                     href={filterHref("room", lesson.room)}
                                     title={lesson.isComputerRoom ? `Computer Room ${lesson.room}` : `Room ${lesson.room}`}
-                                    className={`absolute inline-flex items-center gap-1 text-[9px] leading-3 top-1 right-1 sm:text-[11px] rounded p-0.5 ${lesson.requiresRoomTransfer ? "font-bold" : ""} ${colorAbsences && lesson.absence ? NEUTRAL_CHIP : lesson.room === lesson.homeClassroom ? "bg-purple-600/60 border-purple-600" : lesson.isComputerRoom ? "bg-teal-600/60 border-teal-600" : "bg-gray-600/60 border-gray-600"}`}
+                                    className={`absolute inline-flex items-center gap-1 text-[9px] leading-3 top-1 right-1 sm:text-[11px] rounded p-0.5 ${lesson.requiresRoomTransfer ? "font-bold" : ""} ${isVibrant ? NEUTRAL_CHIP : lesson.room === lesson.homeClassroom ? "bg-purple-600/60 border-purple-600" : lesson.isComputerRoom ? "bg-teal-600/60 border-teal-600" : "bg-gray-600/60 border-gray-600"}`}
                                 >
                                     <span>{lesson.room}</span>
                                 </FilterLink>
@@ -327,7 +351,7 @@ export default function Timetable({
                             </p>
                             {lesson.teacher && (
                               <FilterLink
-                                className={`text-[11px] leading-3 sm:text-xs sm:leading-4 ${colorAbsences && lesson.absence ? "" : "text-slate-300"}`}
+                                className={`text-[11px] leading-3 sm:text-xs sm:leading-4 ${isVibrant ? "" : "text-slate-300"}`}
                                 href={filterHref("teacher", lesson.teacher)}
                                 title={lesson.teacherName ?? undefined}
                               >
@@ -363,8 +387,8 @@ export default function Timetable({
                                 <span className="sr-only">Computer room</span>
                               </span>
                             )} */}
-                          </div>
-                        ))}
+                          </div>;
+                        })}
                       </div>
                   </td>
                 ))}

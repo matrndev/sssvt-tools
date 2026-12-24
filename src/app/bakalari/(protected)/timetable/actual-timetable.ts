@@ -28,13 +28,14 @@ export type WeekTimetable = {
   days: (TimetableDay | null)[];
 };
 
-const DAY_OFF_LABELS: Record<string, string> = {
+// Days without lessons, by DayType
+export const DAY_OFF_LABELS: Record<string, string> = {
   Holiday: "Holiday",
   Celebration: "Public holiday",
   DirectorDay: "Director's day off",
 };
 
-const byId = <T extends { Id: string | number }>(items: T[]) => new Map(items.map((item) => [item.Id, item]));
+export const byId = <T extends { Id: string | number }>(items: T[]) => new Map(items.map((item) => [item.Id, item]));
 
 const getWords = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 
@@ -55,6 +56,8 @@ function findTeacherInDescription(description: string, teachers: Named[]) {
     if (teacher) return teacher;
   }
 }
+
+export const isCancelledAtom = ({ Change }: Atom) => Change?.ChangeType === "Canceled" || Change?.ChangeType === "Removed";
 
 export function parseActualTimetable(data: ActualTimetableResponse, roomInfo: RoomInfo, absences: Absences): WeekTimetable {
   const hours = byId(data.Hours);
@@ -79,7 +82,7 @@ export function parseActualTimetable(data: ActualTimetableResponse, roomInfo: Ro
       const group = groups.get(atom.GroupIds?.[0] ?? "");
       const classCode = classes.get(group?.ClassId ?? "")?.Abbrev ?? "";
       const subject = subjects.get(atom.SubjectId ?? "");
-      const isCancelled = atom.Change?.ChangeType === "Canceled" || atom.Change?.ChangeType === "Removed";
+      const isCancelled = isCancelledAtom(atom);
       // Changes that keep the teacher, like a different room, don't name anyone.
       // Cancelled lessons name the teacher who would have taught, so they show none.
       const teacher = isCancelled ? undefined : findTeacherInDescription(atom.Change?.Description ?? "", data.Teachers) ?? teachers.get(atom.TeacherId ?? "");
