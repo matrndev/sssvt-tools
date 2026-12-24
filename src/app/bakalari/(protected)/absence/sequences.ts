@@ -85,6 +85,16 @@ export function updateSequence(id: string, changes: Partial<Omit<AbsenceSequence
   save(getSequences().map((sequence) => sequence.id === id ? { ...sequence, ...changes } : sequence));
 }
 
+// Reads the current lessons itself, because dragging changes them faster than React renders
+export function setSequenceLessons(id: string, keys: string[], isSelected: boolean) {
+  const lessons = new Set(getSequences().find((sequence) => sequence.id === id)?.lessons);
+  for (const key of keys) {
+    if (isSelected) lessons.add(key);
+    else lessons.delete(key);
+  }
+  updateSequence(id, { lessons: [...lessons].sort() });
+}
+
 export function deselectSequences() {
   save(getSequences().map((sequence) => ({ ...sequence, selected: false })));
 }

@@ -10,7 +10,7 @@ import WeekNavigation from "../timetable/week-navigation";
 import { getDayOff, getNextSchoolDay, type SchoolCalendar } from "./calendar";
 import { getLessonKey, type LoadWeek } from "./lessons";
 import { scrollToOpened } from "./scroll";
-import { updateSequence, type AbsenceSequence } from "./sequences";
+import { setSequenceLessons, updateSequence, type AbsenceSequence } from "./sequences";
 import { RequestError, useRequest } from "./use-request";
 
 export default function SequenceEditor({ sequence, calendar, today, lastDate, loadWeek, roomInfo }: {
@@ -48,11 +48,6 @@ export default function SequenceEditor({ sequence, calendar, today, lastDate, lo
     return getLessonKey({ date: data!.days[lesson.weekday - 1]!.date, period: lesson.period });
   }
 
-  function toggle(lesson: TimetableLesson) {
-    const key = getKey(lesson);
-    updateSequence(id, { lessons: selected.includes(key) ? selected.filter((other) => other !== key) : [...selected, key].sort() });
-  }
-
   return (
     <div className="border-t border-slate-800 p-3 sm:px-4 sm:pb-4">
       <div className="mb-3">
@@ -71,7 +66,7 @@ export default function SequenceEditor({ sequence, calendar, today, lastDate, lo
                     const key = getKey(lesson);
                     return key >= today && !lesson.isCancelled && data.selectable.has(key) ? selected.includes(key) : undefined;
                   },
-                  onToggle: toggle,
+                  onChange: (lessons, isSelected) => setSequenceLessons(id, lessons.map(getKey), isSelected),
                 }} />
             </div>}
       </div>

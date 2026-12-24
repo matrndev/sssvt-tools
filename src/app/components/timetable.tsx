@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import Link from "next/link";
 import type { TimetableFilterMode } from "@/lib/timetable-filters";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
@@ -47,8 +47,44 @@ type TimetableProps = {
 export type LessonSelection = {
   // undefined for lessons that can't be selected
   isSelected: (lesson: TimetableLesson) => boolean | undefined;
-  onToggle: (lesson: TimetableLesson) => void;
+  onChange: (lessons: TimetableLesson[], isSelected: boolean) => void;
 };
+
+// Selects lessons with a click, or several by dragging a mouse over them. The first lesson decides
+// whether the drag selects or deselects. Touch only taps, because dragging scrolls the timetable.
+function useLessonSelection(selection: LessonSelection | undefined) {
+  const dragSelects = useRef<boolean | null>(null);
+  const isMouse = useRef(false);
+  if (!selection) return null;
+  const { isSelected, onChange } = selection;
+
+  return {
+    isSelected,
+    getLessonHandlers: (lesson: TimetableLesson) => ({
+      onPointerDown: (event: PointerEvent) => {
+        isMouse.current = event.pointerType === "mouse";
+        if (!isMouse.current || event.button !== 0) return;
+        dragSelects.current = !isSelected(lesson);
+        onChange([lesson], dragSelects.current);
+      },
+      onPointerEnter: (event: PointerEvent) => {
+        // The button can be released anywhere, also outside of the window
+        if (event.buttons !== 1) dragSelects.current = null;
+        if (dragSelects.current !== null && isSelected(lesson) !== dragSelects.current) onChange([lesson], dragSelects.current);
+      },
+      onClick: (event: { detail: number }) => {
+        // Mouse clicks were already handled when the button was pressed. Keyboard clicks have no detail.
+        if (event.detail === 0 || !isMouse.current) onChange([lesson], !isSelected(lesson));
+      },
+    }),
+    getDay: (lessons: TimetableLesson[]) => {
+      const selectable = lessons.filter((lesson) => isSelected(lesson) !== undefined);
+      if (selectable.length === 0) return null;
+      const isDaySelected = selectable.every(isSelected);
+      return { isSelected: isDaySelected, onClick: () => onChange(selectable, !isDaySelected) };
+    },
+  };
+}
 
 const shortDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 
@@ -180,6 +216,7 @@ export default function Timetable({
   const shouldHighlightSubjects = highlightSubjects && !selection;
   const shouldHighlightConflicts = filterMode === "advanced" && highlightConflicts;
   const grid = buildTimetableGrid(lessons);
+  const lessonSelection = useLessonSelection(selection);
   const filterHref = (key: "teacher" | "room" | "class", value: string) => {
     if (!linkFilters) return null;
     const params = new URLSearchParams({ [key]: value });
@@ -251,7 +288,7 @@ export default function Timetable({
       <div className="min-w-0 w-full max-w-full overflow-x-auto overscroll-x-contain text-center" role="region" aria-label={title} tabIndex={0}>
         <div className="relative isolate min-w-212 sm:min-w-232">
         {currentTime && showCurrentTime && <CurrentTimeIndicator />}
-        <table className="bg-slate-900 w-full table-fixed border-separate border-spacing-0 text-center text-sm sm:text-base">
+        <table className={`bg-slate-900 w-full table-fixed border-separate border-spacing-0 text-center text-sm sm:text-base ${selection ? "select-none" : ""}`}>
           <thead className={"bg-slate-700"}>
             <tr>
                 <th scope="col" className="sticky left-0 z-40 w-12 border-slate-500 border-r bg-slate-700 sm:w-14">
@@ -266,11 +303,17 @@ export default function Timetable({
             </tr>
           </thead>
           <tbody>
-            {grid.map((day, dayIndex) => (
-              <tr key={WEEKDAYS[dayIndex]}>
+            {grid.map((day, dayIndex) => {
+              const daySelection = lessonSelection?.getDay(day.flat());
+              return <tr key={WEEKDAYS[dayIndex]}>
                 <th scope="row" className="sticky left-0 z-40 border-r border-slate-500 border-t bg-slate-700 text-xs sm:text-sm">
                   {WEEKDAYS[dayIndex]}
                   {days?.[dayIndex] && <time dateTime={days[dayIndex].date} className="block whitespace-nowrap text-[10px] font-light sm:text-xs">{shortDate.format(new Date(days[dayIndex].date))}</time>}
+                  {daySelection && (
+                    <button type="button" aria-pressed={daySelection.isSelected} aria-label={`${WEEKDAYS[dayIndex]}, whole day`} title={daySelection.isSelected ? "Deselect the whole day" : "Select the whole day"}
+                      onClick={daySelection.onClick}
+                      className="absolute inset-0 cursor-pointer transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-300" />
+                  )}
                 </th>
                 {days?.[dayIndex]?.note && day.every((cell) => cell.length === 0) ? (
                   <td colSpan={PERIODS.length} className={`border-t border-slate-500 text-sm text-slate-400 ${compact ? "h-20 sm:h-22" : "h-24 sm:h-28"}`}>{days[dayIndex].note}</td>
@@ -282,7 +325,7 @@ export default function Timetable({
                         aria-label={cell.length === 0 ? "No lesson" : undefined}
                       >
                         {cell.map((lesson) => {
-                          const isSelected = selection?.isSelected(lesson);
+                          const isSelected = lessonSelection?.isSelected(lesson);
                           const isVibrant = isSelected || (colorAbsences && lesson.absence !== undefined);
                           return <div key={lesson.id}
                             title={getLessonTitle(lesson)}
@@ -294,10 +337,10 @@ export default function Timetable({
                             onPointerLeave={() => setHoveredSubject(null)}
                             onPointerCancel={() => setHoveredSubject(null)}
                             className={`relative flex min-h-0 flex-col items-center justify-center px-1 pt-3 pb-1 text-sm sm:px-2 ${lesson.subject === "oběd" ? "sm:pt-3" : "sm:pt-1"} ${isSelected ? "bg-blue-600 text-white" : getLessonBackground(lesson, shouldHighlightConflicts && lesson.teacherConflicts.length > 0, colorAbsences)} ${selection && isSelected === undefined ? "opacity-50" : ""}`}>
-                            {selection && isSelected !== undefined && (
+                            {lessonSelection && isSelected !== undefined && (
                               <button type="button" aria-pressed={isSelected}
                                 aria-label={`${lesson.subjectName || getSubjectLabel(lesson)}, ${WEEKDAYS[dayIndex]}, lesson ${lesson.period}`}
-                                onClick={() => selection.onToggle(lesson)}
+                                {...lessonSelection.getLessonHandlers(lesson)}
                                 className="absolute inset-0 z-20 cursor-pointer transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-300" />
                             )}
                             {isSelected && (
@@ -392,8 +435,8 @@ export default function Timetable({
                       </div>
                   </td>
                 ))}
-              </tr>
-            ))}
+              </tr>;
+            })}
           </tbody>
         </table>
         </div>
